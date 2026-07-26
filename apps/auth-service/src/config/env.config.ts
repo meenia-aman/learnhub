@@ -17,6 +17,16 @@ const envSchema = z.object({
   BASE_URL: z.string().min(1, "Base url is required"),
   DATABASE_URL: z.string().min(1, "Database url is required"),
   SERVICE_NAME: z.string().default("auth-service"),
+  ACCESS_TOKEN_SECRET: z.string().min(1, "AccessToken is required"),
+  REFRESH_TOKEN_SECRET: z.string().min(1, "AccessToken is required"),
+  ACCESS_TOKEN_EXPIRES_IN: z
+    .string()
+    .regex(/^\d+[smhd]$/)
+    .default("15M"),
+  REFRESH_TOKEN_EXPIRES_IN_DAYS: z
+    .string()
+    .regex(/^\d+[smhd]$/)
+    .default("7D"),
 });
 
 dotenv.config();

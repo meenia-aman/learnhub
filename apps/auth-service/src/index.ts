@@ -10,6 +10,8 @@ import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import swaggerui from "swagger-ui-express";
 import { generateOpenApiDocument } from "./config/swagger.config.js";
+import cors from "cors";
+import router from "./routes/route.js";
 
 const PORT = envConfig.PORT;
 
@@ -23,6 +25,12 @@ app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 
 app.use(cookieParser());
+app.use(
+  cors({
+    origin: true,
+    credentials: true,
+  }),
+);
 
 app.use("/docs", swaggerui.serve, swaggerui.setup(document));
 
@@ -33,6 +41,8 @@ app.get("/health", (_req, res) => {
     message: `${envConfig.SERVICE_NAME} working fine`,
   });
 });
+
+app.use("/api", router);
 
 app.use(() => {
   throw new ApiError({ message: "Api Not Found", statusCode: 404 });

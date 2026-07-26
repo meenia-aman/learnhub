@@ -1,5 +1,5 @@
 import { ZodError } from "zod";
-import { ErrorType } from "../middleware/error.middleware.js";
+import { ErrorType } from "../types/error.types.js";
 
 /**
  * @description This Function simply takes the error from the zod and convert it int a standard
