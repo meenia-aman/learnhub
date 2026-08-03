@@ -6,6 +6,20 @@ import { envConfig } from "./env.config.js";
 
 export const registry = new OpenAPIRegistry();
 
+/**
+ * @description The bearer scheme protected routes are documented with. Reference it as
+ * `security: [{ [bearerAuth.name]: [] }]` on a registered path.
+ */
+export const bearerAuth = registry.registerComponent(
+  "securitySchemes",
+  "bearerAuth",
+  {
+    type: "http",
+    scheme: "bearer",
+    bearerFormat: "JWT",
+  },
+);
+
 export const generateOpenApiDocument = (): ReturnType<
   OpenApiGeneratorV3["generateDocument"]
 > => {

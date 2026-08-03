@@ -38,6 +38,11 @@ export const getUserRegisterResponse = (
 export const UserLoginResponseSchema = z.object({
   user: UserResponseSchema,
   accessToken: z.string(),
+  /**
+   * Returned so a client can recognise its own row in the session list and revoke itself,
+   * without having to decode the access token.
+   */
+  sessionId: z.string(),
 });
 
 export type UserLoginResponseSchemaType = z.infer<
@@ -47,15 +52,18 @@ export type UserLoginResponseSchemaType = z.infer<
 export const getUserLoginResponse = (
   user: User,
   accessToken: string,
+  sessionId: string,
 ): UserLoginResponseSchemaType => {
   return {
     user: getUserResponse(user),
     accessToken,
+    sessionId,
   };
 };
 
 export const RefreshAccessTokenResponseSchema = z.object({
   accessToken: z.string(),
+  sessionId: z.string(),
 });
 
 export type RefreshAccessTokenResponseSchemaType = z.infer<

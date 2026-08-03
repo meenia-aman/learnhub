@@ -19,18 +19,55 @@ const envSchema = z.object({
   SERVICE_NAME: z.string().default("auth-service"),
   ACCESS_TOKEN_SECRET: z.string().min(1, "AccessToken is required"),
   REFRESH_TOKEN_SECRET: z.string().min(1, "AccessToken is required"),
+  // Case insensitive so the defaults below satisfy their own rule — zod short circuits
+  // validation for a default, so a mismatch here would only surface once someone set the
+  // variable explicitly.
   ACCESS_TOKEN_EXPIRES_IN: z
     .string()
-    .regex(/^\d+[smhd]$/)
-    .default("15M"),
+    .regex(/^\d+[smhd]$/i)
+    .default("15m"),
   REFRESH_TOKEN_EXPIRES_IN_DAYS: z
     .string()
-    .regex(/^\d+[smhd]$/)
-    .default("7D"),
+    .regex(/^\d+[smhd]$/i)
+    .default("7d"),
+
+  /**
+   * Swagger UI exposes the whole API surface, so it is opt-in outside development.
+   * Leave unset to get the safe default: served in development, absent in production.
+   */
+  DOCS_ENABLED: z.stringbool().optional(),
+  DOCS_USERNAME: z.string().min(1).optional(),
+  DOCS_PASSWORD: z.string().min(1).optional(),
 });
 
+const resolveDocsEnabled = (env: {
+  DOCS_ENABLED?: boolean | undefined;
+  NODE_ENV: string;
+}): boolean => env.DOCS_ENABLED ?? env.NODE_ENV !== "production";
+
+const envSchemaWithDocsRules = envSchema
+  .superRefine((env, ctx) => {
+    // Refuse to boot rather than quietly publishing the docs to the internet.
+    if (
+      resolveDocsEnabled(env) &&
+      env.NODE_ENV === "production" &&
+      !(env.DOCS_USERNAME && env.DOCS_PASSWORD)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["DOCS_ENABLED"],
+        message:
+          "DOCS_USERNAME and DOCS_PASSWORD are required to enable the API docs in production",
+      });
+    }
+  })
+  .transform((env) => ({
+    ...env,
+    DOCS_ENABLED: resolveDocsEnabled(env),
+  }));
+
 dotenv.config();
-const parsed = envSchema.safeParse(process.env);
+const parsed = envSchemaWithDocsRules.safeParse(process.env);
 
 if (!parsed.success) {
   const formattedError = parseZodError(parsed.error);

@@ -4,10 +4,12 @@ import { ApiSuccessResponseSchema } from "../../types/common.response.js";
 import { commonResponses } from "../swagger.responses.js";
 
 registry.registerPath({
-  method: "get",
+  method: "post",
   path: "/api/v1/auth/refresh",
   tags: ["Auth"],
   summary: "Refresh Access Token",
+  description:
+    "Reads the refreshToken cookie, rotates it, and returns a new access token. The rotated refresh token is set as a new cookie on the response.",
   responses: {
     200: {
       description: "AccessToken refreshed successfully",

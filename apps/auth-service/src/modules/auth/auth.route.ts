@@ -17,9 +17,11 @@ router
 
 router.route("/login").post(validate(LoginUserSchema), authController.login);
 
+// POST rather than GET: refreshing now rotates the stored token, and a prefetchable GET
+// could rotate it behind the user's back.
 router
   .route("/refresh")
-  .get(
+  .post(
     validate(RefreshTokenSchema, "cookies"),
     authController.refreshAccessToken,
   );

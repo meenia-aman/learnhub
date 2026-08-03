@@ -3,12 +3,17 @@ import { asyncHandler } from "../../utils/async.handler.js";
 import { UserRepository } from "./user.repository.js";
 import { AuthService } from "./auth.service.js";
 import ApiResponse from "../../utils/api.response.js";
-import { envConfig } from "../../config/env.config.js";
-import { getCookieOptions } from "./auth.helper.js";
-import { logger } from "../../logger/logger.js";
+import { getClientInfo } from "../../utils/client.info.js";
+import {
+  getClearCookieOptions,
+  getRefreshTokenCookieOptions,
+  REFRESH_TOKEN_COOKIE,
+} from "../../utils/cookie.options.js";
+import { SessionRepository } from "../session/session.repository.js";
 
 const userRepository = new UserRepository();
-const authService = new AuthService(userRepository);
+const sessionRepository = new SessionRepository();
+const authService = new AuthService(userRepository, sessionRepository);
 
 export class AuthController {
   register = asyncHandler(async (req: Request, res: Response) => {
@@ -23,11 +28,12 @@ export class AuthController {
   });
 
   login = asyncHandler(async (req: Request, res: Response) => {
-    const data = await authService.login(req.body);
+    const data = await authService.login(req.body, getClientInfo(req));
+
     res.cookie(
-      "refreshToken",
+      REFRESH_TOKEN_COOKIE,
       data.refreshToken,
-      getCookieOptions(envConfig.REFRESH_TOKEN_EXPIRES_IN_DAYS),
+      getRefreshTokenCookieOptions(),
     );
 
     ApiResponse.success({
@@ -40,15 +46,30 @@ export class AuthController {
 
   refreshAccessToken = asyncHandler(async (req: Request, res: Response) => {
     const refreshToken = req.cookies.refreshToken;
-    logger.debug("Refresh Token " + refreshToken);
 
-    const data = await authService.refreshAccessToken(refreshToken);
+    try {
+      const result = await authService.refreshAccessToken(refreshToken);
 
-    ApiResponse.success({
-      res,
-      statusCode: 200,
-      message: "AccessToken refreshed successfully",
-      data,
-    });
+      res.cookie(
+        REFRESH_TOKEN_COOKIE,
+        result.refreshToken,
+        getRefreshTokenCookieOptions(),
+      );
+
+      ApiResponse.success({
+        res,
+        statusCode: 200,
+        message: "AccessToken refreshed successfully",
+        data: result.data,
+      });
+    } catch (error) {
+      /**
+       * The cookie is no longer usable for any reason we reach here — revoked, expired,
+       * rotated away, or issued before sessions existed. Drop it so the browser stops
+       * replaying a dead credential on every subsequent request.
+       */
+      res.clearCookie(REFRESH_TOKEN_COOKIE, getClearCookieOptions());
+      throw error;
+    }
   });
 }
