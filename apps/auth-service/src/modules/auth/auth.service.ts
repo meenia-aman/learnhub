@@ -25,6 +25,7 @@ import {
   hashRefreshToken,
 } from "../session/session.helper.js";
 import { ClientInfo } from "../session/session.types.js";
+import { envConfig } from "../../config/env.config.js";
 
 export class AuthService {
   constructor(
@@ -87,6 +88,23 @@ export class AuthService {
       userId: existingUser.id,
       sessionId,
     });
+
+    /**
+     * Trim to one below the cap before inserting, so the session created next lands exactly at
+     * the limit. Running on every login also means a user left over the cap by a lowered
+     * MAX_SESSIONS_PER_USER is brought back within it rather than staying over indefinitely.
+     */
+    const revokedCount = await this.sessionRep.revokeSurplusActive(
+      existingUser.id,
+      Math.max(envConfig.MAX_SESSIONS_PER_USER - 1, 0),
+      "MAX_SESSIONS_EXCEEDED",
+    );
+
+    if (revokedCount > 0) {
+      logger.info(
+        `Revoked ${revokedCount} session(s) for user ${existingUser.id}: limit of ${envConfig.MAX_SESSIONS_PER_USER} reached`,
+      );
+    }
 
     await this.sessionRep.create({
       id: sessionId,
@@ -163,13 +181,6 @@ export class AuthService {
       expiresAt: getSessionExpiresAt(),
     });
 
-    /**
-     * The session was alive a moment ago, so a rotation that matched no row means the token
-     * presented is not the one currently stored — either a replay of an already-rotated
-     * token, or a second concurrent refresh. Only this session is revoked: without a record
-     * of the previous hash the two cases are indistinguishable, and logging a user out of
-     * every device over a benign double-refresh is the worse outcome.
-     */
     if (rotated !== 1) {
       await this.sessionRep.revokeById(
         session.id,

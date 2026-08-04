@@ -8,21 +8,11 @@ import {
 } from "./session.types.js";
 
 /**
- * @description Every Session column except `refreshTokenHash`. Applied to all reads so the
- * stored credential can never be leaked through a response, even by accident.
+ * @description Exclude `refreshTokenHash` from all session reads so the sensitive credential
+ * is never leaked into response DTOs or service layers.
  */
-const safeSessionSelect = {
-  id: true,
-  userId: true,
-  deviceName: true,
-  userAgent: true,
-  ipAddress: true,
-  expiresAt: true,
-  isRevoked: true,
-  revokedReason: true,
-  lastActiveAt: true,
-  createdAt: true,
-  updatedAt: true,
+const safeSessionOmit = {
+  refreshTokenHash: true,
 } as const;
 
 export class SessionRepository implements ISessionRepository {
@@ -38,14 +28,14 @@ export class SessionRepository implements ISessionRepository {
         ipAddress: data.ipAddress,
         lastActiveAt: new Date(),
       },
-      select: safeSessionSelect,
+      omit: safeSessionOmit,
     });
   }
 
   async findById(id: string): Promise<SafeSession | null> {
     return prisma.session.findUnique({
       where: { id },
-      select: safeSessionSelect,
+      omit: safeSessionOmit,
     });
   }
 
@@ -60,7 +50,7 @@ export class SessionRepository implements ISessionRepository {
         { lastActiveAt: { sort: "desc", nulls: "last" } },
         { createdAt: "desc" },
       ],
-      select: safeSessionSelect,
+      omit: safeSessionOmit,
     });
   }
 
@@ -118,6 +108,50 @@ export class SessionRepository implements ISessionRepository {
         userId,
         isRevoked: false,
         expiresAt: { gt: new Date() },
+      },
+      data: {
+        isRevoked: true,
+        revokedReason: reason,
+      },
+    });
+
+    return count;
+  }
+
+  async revokeSurplusActive(
+    userId: string,
+    keep: number,
+    reason: RevokeReason,
+  ): Promise<number> {
+    /**
+     * Same "active" predicate and ordering as findActiveByUserId — the two must agree on which
+     * sessions count, or the limit would be enforced against a different set than the one the
+     * user is shown. `lastActiveAt` leads the ordering so a long-lived session still in daily
+     * use outranks one created more recently and never touched since.
+     */
+    const surplus = await prisma.session.findMany({
+      where: {
+        userId,
+        isRevoked: false,
+        expiresAt: { gt: new Date() },
+      },
+      orderBy: [
+        { lastActiveAt: { sort: "desc", nulls: "last" } },
+        { createdAt: "desc" },
+      ],
+      skip: keep,
+      select: { id: true },
+    });
+
+    if (surplus.length === 0) return 0;
+
+    // `isRevoked: false` is repeated here so a concurrent revoke of the same row between the
+    // two statements is a no-op rather than an overwrite of the reason it recorded.
+    const { count } = await prisma.session.updateMany({
+      where: {
+        id: { in: surplus.map((session) => session.id) },
+        userId,
+        isRevoked: false,
       },
       data: {
         isRevoked: true,

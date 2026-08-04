@@ -36,10 +36,6 @@ export class SessionService {
       "USER_REVOKED",
     );
 
-    /**
-     * 404 rather than 403 when the session belongs to somebody else: telling the caller
-     * "forbidden" would confirm that the id exists and make session ids enumerable.
-     */
     if (revoked === 0) {
       ApiResponse.error({
         statusCode: 404,
@@ -56,8 +52,10 @@ export class SessionService {
   async revokeAllSessions(
     userId: string,
   ): Promise<RevokeAllSessionsResponseSchemaType> {
-    const revokedCount =
-      await this.sessionRep.revokeAllByUserId(userId, "USER_REVOKED_ALL");
+    const revokedCount = await this.sessionRep.revokeAllByUserId(
+      userId,
+      "USER_REVOKED_ALL",
+    );
 
     return { revokedCount };
   }

@@ -9,6 +9,8 @@ registry.registerPath({
   path: "/api/v1/auth/login",
   tags: ["Auth"],
   summary: "Login User",
+  description:
+    "Authenticates the user and opens a new session. A user may hold at most MAX_SESSIONS_PER_USER active sessions (default 5); logging in beyond that revokes the least-recently-active one instead of refusing the login, so this endpoint does not fail on the limit.",
   request: {
     body: {
       content: {

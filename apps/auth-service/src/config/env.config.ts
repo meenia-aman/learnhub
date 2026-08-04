@@ -2,6 +2,7 @@ import z from "zod";
 import { parseZodError } from "../utils/zod.errorparser.js";
 
 import dotenv from "dotenv";
+import { logger } from "../logger/logger.js";
 
 const envSchema = z.object({
   NODE_ENV: z
@@ -30,6 +31,13 @@ const envSchema = z.object({
     .string()
     .regex(/^\d+[smhd]$/i)
     .default("7d"),
+  MAX_SESSIONS_PER_USER: z.coerce
+    .number({
+      error: "Max sessions per user must be a number",
+    })
+    .int()
+    .min(1)
+    .default(5),
 
   /**
    * Swagger UI exposes the whole API surface, so it is opt-in outside development.
@@ -68,6 +76,7 @@ const envSchemaWithDocsRules = envSchema
 
 dotenv.config();
 const parsed = envSchemaWithDocsRules.safeParse(process.env);
+console.debug(parsed);
 
 if (!parsed.success) {
   const formattedError = parseZodError(parsed.error);

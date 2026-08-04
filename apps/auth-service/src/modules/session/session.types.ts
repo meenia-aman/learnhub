@@ -14,7 +14,8 @@ export type RevokeReason =
   | "USER_REVOKED"
   | "USER_REVOKED_ALL"
   | "ROTATION_CONFLICT"
-  | "SESSION_EXPIRED";
+  | "SESSION_EXPIRED"
+  | "MAX_SESSIONS_EXCEEDED";
 
 /**
  * @description Details about the device a session was created from, derived from the

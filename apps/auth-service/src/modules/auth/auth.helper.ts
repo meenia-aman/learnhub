@@ -10,11 +10,9 @@ import {
   RefreshTokenPayloadSchema,
   RefreshTokenPayloadType,
 } from "./auth.schema.js";
+import ApiError from "../../utils/api.error.js";
+import ApiResponse from "../../utils/api.response.js";
 
-/**
- * Pinned so verification can never be talked into a weaker algorithm, and so the switch to
- * asymmetric signing later is a single-line change with a loud failure if one side lags.
- */
 const JWT_ALGORITHM = "HS256" as const;
 
 export const hashPassword = async (password: string) => {
@@ -76,11 +74,6 @@ export const createRefreshToken = ({
 
 /**
  * @description Verifies a token's signature and then validates its payload shape.
- *
- * The payload is parsed rather than cast: a token issued before sessions existed carries no
- * session id, and a cast would let `undefined` reach Prisma, which silently drops undefined
- * values from a query instead of rejecting them. Throws on either failure — callers map
- * that to a 401.
  */
 export const verifyAccessToken = (token: string): AccessTokenPayloadType => {
   const decoded = jwt.verify(token, envConfig.ACCESS_TOKEN_SECRET, {
@@ -89,7 +82,11 @@ export const verifyAccessToken = (token: string): AccessTokenPayloadType => {
 
   const payload = AccessTokenPayloadSchema.safeParse(decoded);
   if (!payload.success) {
-    throw new jwt.JsonWebTokenError("Malformed access token payload");
+    ApiResponse.error({
+      statusCode: 400,
+      message: "Invalid Access Token",
+      errors: payload.error.issues,
+    });
   }
 
   return payload.data;
@@ -102,7 +99,11 @@ export const verifyRefreshToken = (token: string): RefreshTokenPayloadType => {
 
   const payload = RefreshTokenPayloadSchema.safeParse(decoded);
   if (!payload.success) {
-    throw new jwt.JsonWebTokenError("Malformed refresh token payload");
+    ApiResponse.error({
+      statusCode: 400,
+      message: "Invalid Refresh Token",
+      errors: payload.error.issues,
+    });
   }
 
   return payload.data;

@@ -17,11 +17,18 @@ export interface ISessionRepository {
    */
   rotate(data: RotateSessionInput): Promise<number>;
 
-  revokeById(
-    id: string,
+  revokeById(id: string, userId: string, reason: RevokeReason): Promise<number>;
+  revokeAllByUserId(userId: string, reason: RevokeReason): Promise<number>;
+
+  /**
+   * @description Revokes active sessions beyond the newest `keep`, ordered by recency of use.
+   * Returns the number revoked, which is 0 when the user is at or under the limit.
+   */
+  revokeSurplusActive(
     userId: string,
+    keep: number,
     reason: RevokeReason,
   ): Promise<number>;
-  revokeAllByUserId(userId: string, reason: RevokeReason): Promise<number>;
+
   deleteExpired(): Promise<number>;
 }
