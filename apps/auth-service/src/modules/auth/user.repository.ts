@@ -20,7 +20,7 @@ export class UserRepository implements IUserRepository {
     });
   }
 
-  async create(data: RegisterUserInput): Promise<User | null> {
+  async create(data: RegisterUserInput): Promise<User> {
     return prisma.user.create({
       data,
     });
