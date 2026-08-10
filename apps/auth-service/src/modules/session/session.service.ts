@@ -1,4 +1,4 @@
-import ApiResponse from "../../utils/api.response.js";
+import { fail, HTTP_STATUS } from "@learnhub/core";
 import { ISessionRepository } from "./session.repository.interface.js";
 import {
   getSessionListResponse,
@@ -37,8 +37,8 @@ export class SessionService {
     );
 
     if (revoked === 0) {
-      ApiResponse.error({
-        statusCode: 404,
+      fail({
+        statusCode: HTTP_STATUS.NOT_FOUND,
         message: "Session not found",
       });
     }

@@ -1,11 +1,11 @@
 import { Request, Response } from "express";
-import { asyncHandler } from "../../utils/async.handler.js";
-import ApiResponse from "../../utils/api.response.js";
+import { asyncHandler } from "@learnhub/http";
+import { ApiResponse } from "@learnhub/http";
 import {
   getClearCookieOptions,
   REFRESH_TOKEN_COOKIE,
-} from "../../utils/cookie.options.js";
-import { getAuthUser } from "../../middleware/auth.middleware.js";
+} from "../../lib/cookies.js";
+import { getAuthUser } from "../../lib/auth.js";
 import { SessionRepository } from "./session.repository.js";
 import { SessionService } from "./session.service.js";
 import { SessionIdParamsSchemaType } from "./session.schema.js";

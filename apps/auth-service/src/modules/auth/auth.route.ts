@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { validate } from "../../middleware/validate.middleware.js";
+import { validate } from "@learnhub/http/middleware";
 import {
   LoginUserSchema,
   RefreshTokenSchema,
@@ -10,6 +10,14 @@ import { AuthController } from "./auth.controller.js";
 const router = Router();
 
 const authController = new AuthController();
+
+router.get("/health", (_req, res) => {
+  res.json({
+    status: "ok",
+    service: "auth-service",
+    message: "auth-service working fine",
+  });
+});
 
 router
   .route("/register")

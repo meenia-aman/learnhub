@@ -1,3 +1,9 @@
 packages:
   - "apps/*"
   - "packages/*"
+
+# Two copies of @types/node make @types/body-parser resolve a different IncomingMessage
+# than @types/express does, which surfaces as an unreadable TS2769 on express.urlencoded().
+# Pinning one version across the workspace keeps every package agreeing on Node's types.
+overrides:
+  "@types/node": "^26.1.2"

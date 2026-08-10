@@ -3,10 +3,10 @@ import "./docs/index.js";
 
 import express from "express";
 import { envConfig } from "./config/env.config.js";
-import { logger } from "./logger/logger.js";
-import { errorMiddleware } from "./middleware/error.middleware.js";
+import { logger } from "./logger.js";
+import { createErrorMiddleware } from "@learnhub/http/middleware";
 import { protectDocs } from "./middleware/docs.middleware.js";
-import ApiError from "./utils/api.error.js";
+import { ApiError } from "@learnhub/core";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import swaggerui from "swagger-ui-express";
@@ -18,7 +18,7 @@ const PORT = envConfig.PORT;
 
 const app = express();
 
-app.use(helmet());
+app.use(helmet({ contentSecurityPolicy: false }));
 
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
@@ -35,9 +35,14 @@ app.use(
 // an attacker can still fingerprint.
 if (envConfig.DOCS_ENABLED) {
   const document = generateOpenApiDocument();
-  app.use("/docs", protectDocs, swaggerui.serve, swaggerui.setup(document));
+  app.use(
+    ["/docs", "/api/v1/auth/docs"],
+    protectDocs,
+    swaggerui.serve,
+    swaggerui.setup(document),
+  );
   logger.info(
-    `API docs served at ${envConfig.BASE_URL}/docs${envConfig.DOCS_USERNAME ? " (basic auth required)" : " (unprotected)"}`,
+    `API docs served at ${envConfig.BASE_URL}/docs and ${envConfig.GATEWAY_URL}/api/v1/auth/docs${envConfig.DOCS_USERNAME ? " (basic auth required)" : " (unprotected)"}`,
   );
 }
 
@@ -55,7 +60,12 @@ app.use(() => {
   throw new ApiError({ message: "Api Not Found", statusCode: 404 });
 });
 
-app.use(errorMiddleware);
+app.use(
+  createErrorMiddleware({
+    logger,
+    includeStack: envConfig.NODE_ENV === "development",
+  }),
+);
 
 app.listen(PORT, () => {
   logger.info(`[${envConfig.BASE_URL}] listening on port: ${PORT}`);

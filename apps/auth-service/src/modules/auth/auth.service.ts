@@ -1,30 +1,24 @@
 import { randomUUID } from "node:crypto";
-import ApiResponse from "../../utils/api.response.js";
-import {
-  comparePassword,
-  createAccessToken,
-  createRefreshToken,
-  hashPassword,
-  verifyRefreshToken,
-} from "./auth.helper.js";
+import { fail, HTTP_STATUS } from "@learnhub/core";
+import { comparePassword, hashPassword } from "./auth.helper.js";
+import { accessTokens, refreshTokens } from "../../lib/tokens.js";
 import {
   LoginUserSchemaType,
-  RefreshTokenPayloadType,
   RegisterUserSchemaType,
 } from "./auth.schema.js";
+import type { ClientInfo } from "@learnhub/contracts";
 import { IUserRepository } from "./user.repository.interface.js";
 import {
   getUserLoginResponse,
   getUserRegisterResponse,
   RefreshAccessTokenResponseSchemaType,
 } from "./user.response.dto.js";
-import { logger } from "../../logger/logger.js";
+import { logger } from "../../logger.js";
 import { ISessionRepository } from "../session/session.repository.interface.js";
 import {
   getSessionExpiresAt,
   hashRefreshToken,
 } from "../session/session.helper.js";
-import { ClientInfo } from "../session/session.types.js";
 import { envConfig } from "../../config/env.config.js";
 
 export class AuthService {
@@ -37,8 +31,8 @@ export class AuthService {
     const existingUser = await this.userRep.findByEmail(data.email);
 
     if (existingUser) {
-      ApiResponse.error({
-        statusCode: 400,
+      fail({
+        statusCode: HTTP_STATUS.BAD_REQUEST,
         message: "User with this email already exists",
       });
     }
@@ -57,15 +51,15 @@ export class AuthService {
   async login(data: LoginUserSchemaType, clientInfo: ClientInfo) {
     const existingUser = await this.userRep.findByEmail(data.email);
     if (!existingUser) {
-      ApiResponse.error({
-        statusCode: 400,
+      fail({
+        statusCode: HTTP_STATUS.BAD_REQUEST,
         message: "Invalid credentials",
       });
     }
 
     if (!(await comparePassword(existingUser.passwordHash, data.password))) {
-      ApiResponse.error({
-        statusCode: 400,
+      fail({
+        statusCode: HTTP_STATUS.BAD_REQUEST,
         message: "Invalid credentials",
       });
     }
@@ -77,16 +71,17 @@ export class AuthService {
      */
     const sessionId = randomUUID();
 
-    const accessToken = createAccessToken({
+    const accessToken = accessTokens.sign({
       id: existingUser.id,
       role: existingUser.role,
       email: existingUser.email,
       sessionId,
     });
 
-    const refreshToken = createRefreshToken({
+    const refreshToken = refreshTokens.sign({
       userId: existingUser.id,
       sessionId,
+      jti: randomUUID(),
     });
 
     /**
@@ -129,20 +124,20 @@ export class AuthService {
    * actually end it.
    */
   async refreshAccessToken(token: string) {
-    const payload = this.parseRefreshToken(token);
+    const payload = refreshTokens.verify(token);
 
     const session = await this.sessionRep.findById(payload.sid);
 
     if (!session || session.userId !== payload.id) {
-      ApiResponse.error({
-        statusCode: 401,
+      fail({
+        statusCode: HTTP_STATUS.UNAUTHORIZED,
         message: "Invalid or expired refresh token",
       });
     }
 
     if (session.isRevoked) {
-      ApiResponse.error({
-        statusCode: 401,
+      fail({
+        statusCode: HTTP_STATUS.UNAUTHORIZED,
         message: "Session has been revoked",
       });
     }
@@ -153,8 +148,8 @@ export class AuthService {
         session.userId,
         "SESSION_EXPIRED",
       );
-      ApiResponse.error({
-        statusCode: 401,
+      fail({
+        statusCode: HTTP_STATUS.UNAUTHORIZED,
         message: "Session has expired",
       });
     }
@@ -162,15 +157,16 @@ export class AuthService {
     const user = await this.userRep.findById(session.userId);
 
     if (!user) {
-      ApiResponse.error({
-        statusCode: 404,
+      fail({
+        statusCode: HTTP_STATUS.NOT_FOUND,
         message: "No user found with provided token",
       });
     }
 
-    const refreshToken = createRefreshToken({
+    const refreshToken = refreshTokens.sign({
       userId: user.id,
       sessionId: session.id,
+      jti: randomUUID(),
     });
 
     const rotated = await this.sessionRep.rotate({
@@ -190,13 +186,13 @@ export class AuthService {
       logger.warn(
         `Refresh token rotation conflict on session ${session.id}; session revoked`,
       );
-      ApiResponse.error({
-        statusCode: 401,
+      fail({
+        statusCode: HTTP_STATUS.UNAUTHORIZED,
         message: "Refresh token is no longer valid",
       });
     }
 
-    const accessToken = createAccessToken({
+    const accessToken = accessTokens.sign({
       id: user.id,
       email: user.email,
       role: user.role,
@@ -209,16 +205,5 @@ export class AuthService {
     };
 
     return { data, refreshToken };
-  }
-
-  private parseRefreshToken(token: string): RefreshTokenPayloadType {
-    try {
-      return verifyRefreshToken(token);
-    } catch {
-      return ApiResponse.error({
-        statusCode: 401,
-        message: "Invalid or expired refresh token",
-      });
-    }
   }
 }

@@ -1,9 +1,7 @@
 import { Router } from "express";
-import {
-  requireActiveSession,
-  requireAuth,
-} from "../../middleware/auth.middleware.js";
-import { validate } from "../../middleware/validate.middleware.js";
+import { requireAuth } from "../../lib/auth.js";
+import { requireActiveSession } from "../../middleware/auth.middleware.js";
+import { validate } from "@learnhub/http/middleware";
 import { SessionController } from "./session.controller.js";
 import { SessionIdParamsSchema } from "./session.schema.js";
 
