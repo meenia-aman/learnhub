@@ -39,3 +39,9 @@ yarn-error.log*
 
 #logs
 logs
+
+#claude
+.claude
+
+#pnpm
+.pnpm-store

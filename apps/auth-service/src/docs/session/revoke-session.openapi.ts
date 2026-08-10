@@ -1,7 +1,7 @@
 import { bearerAuth, registry } from "../../config/swagger.config.js";
 import { RevokeSessionResponseSchema } from "../../modules/session/session.response.dto.js";
 import { SessionIdParamsSchema } from "../../modules/session/session.schema.js";
-import { ApiSuccessResponseSchema } from "../../types/common.response.js";
+import { ApiSuccessResponseSchema } from "@learnhub/contracts";
 import { commonResponses } from "../swagger.responses.js";
 
 registry.registerPath({

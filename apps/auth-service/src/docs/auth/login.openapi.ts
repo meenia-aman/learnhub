@@ -1,7 +1,7 @@
 import { registry } from "../../config/swagger.config.js";
 import { LoginUserSchema } from "../../modules/auth/auth.schema.js";
 import { UserLoginResponseSchema } from "../../modules/auth/user.response.dto.js";
-import { ApiSuccessResponseSchema } from "../../types/common.response.js";
+import { ApiSuccessResponseSchema } from "@learnhub/contracts";
 import { commonResponses } from "../swagger.responses.js";
 
 registry.registerPath({

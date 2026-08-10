@@ -1,28 +1,33 @@
-import z from "zod";
-import { parseZodError } from "../utils/zod.errorparser.js";
+import { z } from "zod";
+import { BaseEnvSchema, defineEnv } from "@learnhub/config";
 
-import dotenv from "dotenv";
-import { logger } from "../logger/logger.js";
+/**
+ * @description The auth service's environment contract.
+ *
+ * Built on {@link BaseEnvSchema}, which supplies `NODE_ENV`, `PORT`, `SERVICE_NAME` and
+ * `LOG_DIR`.
+ **/
+const envSchema = BaseEnvSchema.extend({
+  PORT: BaseEnvSchema.shape.PORT.default(3002),
+  SERVICE_NAME: BaseEnvSchema.shape.SERVICE_NAME.default("auth-service"),
 
-const envSchema = z.object({
-  NODE_ENV: z
-    .enum(["development", "testing", "production"])
-    .default("development"),
-  PORT: z.coerce
-    .number({
-      error: "Port number must be a number",
-    })
-    .min(1)
-    .max(65535)
-    .default(3002),
   BASE_URL: z.string().min(1, "Base url is required"),
   DATABASE_URL: z.string().min(1, "Database url is required"),
-  SERVICE_NAME: z.string().default("auth-service"),
-  ACCESS_TOKEN_SECRET: z.string().min(1, "AccessToken is required"),
-  REFRESH_TOKEN_SECRET: z.string().min(1, "AccessToken is required"),
-  // Case insensitive so the defaults below satisfy their own rule — zod short circuits
-  // validation for a default, so a mismatch here would only surface once someone set the
-  // variable explicitly.
+
+  /**
+   * Origin of the API gateway, offered alongside {@link BASE_URL} in the Swagger `servers`
+   * list so the docs can exercise a request through the gateway rather than only against
+   * this service directly.
+   */
+  GATEWAY_URL: z.string().min(1).default("http://localhost:3000"),
+
+  ACCESS_TOKEN_SECRET: z
+    .string()
+    .min(32, "ACCESS_TOKEN_SECRET must be at least 32 characters"),
+  REFRESH_TOKEN_SECRET: z
+    .string()
+    .min(32, "REFRESH_TOKEN_SECRET must be at least 32 characters"),
+
   ACCESS_TOKEN_EXPIRES_IN: z
     .string()
     .regex(/^\d+[smhd]$/i)
@@ -31,10 +36,9 @@ const envSchema = z.object({
     .string()
     .regex(/^\d+[smhd]$/i)
     .default("7d"),
+
   MAX_SESSIONS_PER_USER: z.coerce
-    .number({
-      error: "Max sessions per user must be a number",
-    })
+    .number({ error: "Max sessions per user must be a number" })
     .int()
     .min(1)
     .default(5),
@@ -48,6 +52,12 @@ const envSchema = z.object({
   DOCS_PASSWORD: z.string().min(1).optional(),
 });
 
+/**
+ * @description Resolves the effective docs flag.
+ *
+ * Split out because it is needed twice — once inside the refinement that guards production,
+ * and once in the transform that writes the resolved value back onto the config.
+ */
 const resolveDocsEnabled = (env: {
   DOCS_ENABLED?: boolean | undefined;
   NODE_ENV: string;
@@ -74,17 +84,11 @@ const envSchemaWithDocsRules = envSchema
     DOCS_ENABLED: resolveDocsEnabled(env),
   }));
 
-dotenv.config();
-const parsed = envSchemaWithDocsRules.safeParse(process.env);
-console.debug(parsed);
+/**
+ * The validated environment. Importing this module loads `.env` and exits the process if
+ * anything is missing or malformed, so every other module can treat these fields as present.
+ */
+export const envConfig = defineEnv(envSchemaWithDocsRules);
 
-if (!parsed.success) {
-  const formattedError = parseZodError(parsed.error);
-  console.error({
-    message: "Invalid environment configuration",
-    errors: formattedError,
-  });
-  process.exit(1);
-}
-
-export const envConfig = parsed.data;
+/** The shape of {@link envConfig}, for functions that take a slice of it. */
+export type EnvConfig = typeof envConfig;

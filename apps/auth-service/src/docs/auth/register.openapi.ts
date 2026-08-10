@@ -2,7 +2,7 @@ import { registry } from "../../config/swagger.config.js";
 import { commonResponses } from "../../docs/swagger.responses.js";
 import { RegisterUserSchema } from "../../modules/auth/auth.schema.js";
 import { UserRegisterResponseSchema } from "../../modules/auth/user.response.dto.js";
-import { ApiSuccessResponseSchema } from "../../types/common.response.js";
+import { ApiSuccessResponseSchema } from "@learnhub/contracts";
 
 registry.registerPath({
   method: "post",

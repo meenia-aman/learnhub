@@ -32,9 +32,21 @@ export const generateOpenApiDocument = (): ReturnType<
       version: "1.0.0",
       description: "Authentication Service APIs",
     },
+    /**
+     * Bare origins, with no path suffix. Every registered path already carries the full
+     * `/api/v1/auth/...` prefix, and swagger concatenates the two — appending the prefix here
+     * as well would produce `/api/v1/auth/api/v1/auth/register`.
+     *
+     * The gateway is listed first so "Try it out" exercises the real request path by default.
+     */
     servers: [
       {
+        url: `${envConfig.GATEWAY_URL}`,
+        description: "API Gateway",
+      },
+      {
         url: `${envConfig.BASE_URL}`,
+        description: "Auth service (direct)",
       },
     ],
   });
